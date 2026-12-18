@@ -16,8 +16,10 @@ actually say to their boss after forgetting an important meeting.
 ## How it works
 
 `main.ts` holds the excuse, validates it against the competition
-rules (1–150 characters, at most 20 words, a single sentence on one
-line), then writes it to `entry.txt` in `MAKEFUN_OUTPUT_DIR`
+rules (1–150 characters and UTF-8 bytes, at most 20 words, a single
+sentence on one printable line — no control characters, no double
+spaces, no leading/trailing space, exactly one final period), then
+writes it to `entry.txt` in `MAKEFUN_OUTPUT_DIR`
 (or `/output` when that variable is not set).
 
 ## Run it

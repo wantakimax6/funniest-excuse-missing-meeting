@@ -27,13 +27,37 @@ function countSentenceEnders(text: string): number {
   return enders.length;
 }
 
+function utf8ByteLength(text: string): number {
+  // The gate counts the stored UTF-8 text, so measure bytes as well
+  // as characters: a multibyte dash must not slip past the limit.
+  return new TextEncoder().encode(text).length;
+}
+
+function codePointLength(text: string): number {
+  // Count Unicode code points rather than UTF-16 code units, so the
+  // character limit means the same thing for every script.
+  return [...text].length;
+}
+
 function validateExcuse(text: string): void {
   const trimmed = text.trim();
   if (trimmed.length === 0) {
     throw new Error("excuse must not be empty or only white space");
   }
-  if (trimmed.length > 150) {
-    throw new Error(`excuse is ${trimmed.length} characters, over the 150 limit`);
+  if (text !== trimmed) {
+    // Leading or trailing space would be invisible in entry.txt and
+    // could hide a second line or padding from a human reviewer.
+    throw new Error("excuse must not start or end with white space");
+  }
+  if (codePointLength(trimmed) > 150) {
+    throw new Error(
+      `excuse is ${codePointLength(trimmed)} characters, over the 150 limit`,
+    );
+  }
+  if (utf8ByteLength(trimmed) > 150) {
+    throw new Error(
+      `excuse is ${utf8ByteLength(trimmed)} UTF-8 bytes, over the 150 limit`,
+    );
   }
   const words = countWords(trimmed);
   if (words > 20) {
@@ -44,6 +68,31 @@ function validateExcuse(text: string): void {
   }
   if (/[\r\n]/.test(trimmed)) {
     throw new Error("excuse must be one short line");
+  }
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) {
+    // Reject tabs and other control characters outright: the entry
+    // is a single printable line, and control bytes could corrupt
+    // the grader's text read or smuggle terminal escape sequences.
+    throw new Error("excuse must not contain control characters");
+  }
+  if (/ {2,}/.test(trimmed)) {
+    throw new Error("excuse must use single spaces between words");
+  }
+  if (/\s[,.!?;:]/.test(trimmed)) {
+    throw new Error("excuse must not put a space before punctuation");
+  }
+  if (!/^[A-Z]/.test(trimmed)) {
+    throw new Error("excuse must start with a capital letter");
+  }
+  if (!/[A-Za-z]\.$/.test(trimmed)) {
+    // The final period must close a word, not follow a space, a
+    // digit, or another punctuation mark (e.g. an ellipsis).
+    throw new Error("excuse must end with a word followed by a period");
+  }
+  if (trimmed.slice(0, -1).includes(".")) {
+    // No abbreviation-style periods inside: they would read as extra
+    // sentence boundaries even though the ender count already ran.
+    throw new Error("excuse must not contain a period before the final one");
   }
 }
 
@@ -57,5 +106,6 @@ writeFileSync(join(outputDir, "entry.txt"), EXCUSE + "\n", "utf8");
 
 console.log(EXCUSE);
 console.log(
-  `(${EXCUSE.length} characters, ${countWords(EXCUSE)} words, one sentence)`,
+  `(${codePointLength(EXCUSE)} characters, ${utf8ByteLength(EXCUSE)} UTF-8 bytes, ` +
+    `${countWords(EXCUSE)} words, one sentence)`,
 );
